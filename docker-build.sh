@@ -67,7 +67,7 @@ CGO_ENABLED=0 GOOS=linux GOARCH="${ARCH}" \
   -o "${out_bin}" ./cmd/artex
 ok "Binário: ${out_bin}"
 
-node_vendor_dir="vendor/node"
+node_vendor_dir="docker/deps/node"
 node_dist="node-v${NODE_VERSION}-linux-${NODE_ARCH}.tar.xz"
 node_tar="${node_vendor_dir}/${node_dist}"
 node_url="https://nodejs.org/dist/v${NODE_VERSION}/${node_dist}"

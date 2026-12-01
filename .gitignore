@@ -46,8 +46,9 @@ Thumbs.db
 /dist/
 
 # Tarball oficial do Node baixado pelo docker-build (não versionar)
-/vendor/node/*.tar.xz
-/vendor/node/*.tar.gz
+# Importante: NÃO usar a pasta vendor/ (conflita com go mod vendor)
+/docker/deps/node/*.tar.xz
+/docker/deps/node/*.tar.gz
 
 # JWT 签名密钥（运行时生成，存项目根，绝不提交）
 /jwt.key

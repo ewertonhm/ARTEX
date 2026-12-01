@@ -114,13 +114,13 @@ jobs:
         run: |
           set -euo pipefail
           NODE_VERSION=22.22.0
-          mkdir -p vendor/node
+          mkdir -p docker/deps/node
           # Hashes: https://nodejs.org/dist/v${NODE_VERSION}/SHASUMS256.txt
           fetch() {
             local arch="$1" sha="$2" name="node-v${NODE_VERSION}-linux-${arch}.tar.xz"
-            curl -fsSL -o "vendor/node/${name}" \
+            curl -fsSL -o "docker/deps/node/${name}" \
               "https://nodejs.org/dist/v${NODE_VERSION}/${name}"
-            echo "${sha}  vendor/node/${name}" | sha256sum -c -
+            echo "${sha}  docker/deps/node/${name}" | sha256sum -c -
           }
           fetch x64   9aa8e9d2298ab68c600bd6fb86a6c13bce11a4eca1ba9b39d79fa021755d7c37
           fetch arm64 1bf1eb9ee63ffc4e5d324c0b9b62cf4a289f44332dfef9607cea1a0d9596ba6f

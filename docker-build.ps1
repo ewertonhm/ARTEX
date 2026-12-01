@@ -37,7 +37,7 @@ if (-not $NodeHashes.ContainsKey($Arch)) {
 }
 $nodeMeta = $NodeHashes[$Arch]
 $nodeDistName = "node-v$NodeVersion-linux-$($nodeMeta.Arch).tar.xz"
-$nodeVendorDir = "vendor\node"
+$nodeVendorDir = "docker\deps\node"
 $nodeTar = Join-Path $nodeVendorDir $nodeDistName
 $nodeUrl = "https://nodejs.org/dist/v$NodeVersion/$nodeDistName"
 
@@ -50,7 +50,10 @@ try {
   if (-not $SkipNpmCi) {
     npm ci
   }
-  npm run build:static
+  # No Windows, "NEXT_EXPORT=1 next build" do package.json nao funciona (sintaxe Unix).
+  $env:NEXT_EXPORT = "1"
+  npx next build
+  if ($LASTEXITCODE -ne 0) { Die "next build (static) falhou" }
 } finally {
   Pop-Location
 }

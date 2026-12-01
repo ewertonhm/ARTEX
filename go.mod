@@ -60,3 +60,6 @@ require (
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.11.0 // indirect
 )
+
+// Source Norma from our fork (same code as upstream v0.4.3), not Autumn-27.
+replace github.com/Autumn-27/norma => github.com/ewertonhm/Norma v0.0.0-20260930011252-320ae32989da

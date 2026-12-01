@@ -16,21 +16,22 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       dnsutils iputils-ping netcat-openbsd inetutils-telnet whois nmap \
     && rm -rf /var/lib/apt/lists/*
 
-# Node.js oficial: o build script coloca o tarball em vendor/node/.
+# Node.js oficial: o build script coloca o tarball em docker/deps/node/
+# (NÃO use a pasta vendor/ — o Go trata vendor/ como módulos vendored.)
 # Hashes de https://nodejs.org/dist/v22.22.0/SHASUMS256.txt
 ARG NODE_VERSION=22.22.0
-COPY vendor/node/ /tmp/vendor-node/
+COPY docker/deps/node/ /tmp/node-dist/
 RUN set -eux; \
     case "${TARGETARCH}" in \
       amd64) NODE_ARCH=x64;   NODE_SHA256=9aa8e9d2298ab68c600bd6fb86a6c13bce11a4eca1ba9b39d79fa021755d7c37 ;; \
       arm64) NODE_ARCH=arm64; NODE_SHA256=1bf1eb9ee63ffc4e5d324c0b9b62cf4a289f44332dfef9607cea1a0d9596ba6f ;; \
       *) echo "TARGETARCH não suportado: ${TARGETARCH}"; exit 1 ;; \
     esac; \
-    TAR="/tmp/vendor-node/node-v${NODE_VERSION}-linux-${NODE_ARCH}.tar.xz"; \
+    TAR="/tmp/node-dist/node-v${NODE_VERSION}-linux-${NODE_ARCH}.tar.xz"; \
     test -f "${TAR}"; \
     echo "${NODE_SHA256}  ${TAR}" | sha256sum -c -; \
     tar -xJf "${TAR}" -C /usr/local --strip-components=1; \
-    rm -rf /tmp/vendor-node; \
+    rm -rf /tmp/node-dist; \
     node -v; npm -v
 
 # Playwright pinado (sem @latest). Chromium ainda vem do CDN oficial na build.
