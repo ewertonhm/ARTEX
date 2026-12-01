@@ -78,10 +78,12 @@ After installation, open **http://localhost:8787** (first visit go to `/setup` t
 git clone https://github.com/Autumn-27/ARTEX.git
 cd ARTEX
 cp .env.example .env          # fill POSTGRES_PASSWORD, optional ANTHROPIC_API_KEY
-docker compose up -d          # pulls autumn27/artex image + postgres
+# Build local hardened image (base by digest, Node tarball+sha256, Playwright pinned):
+./docker-build.sh             # Windows: .\docker-build.ps1
+docker compose up -d          # usa imagem local artex:latest + postgres
 # → http://localhost:8787
 ```
-The image includes common tools (ripgrep, curl, vim, npm, nmap…). `./skills` and `./data` are mounted for persistence.
+The image includes common tools (ripgrep, curl, vim, npm, nmap…). `./skills` and `./data` are mounted for persistence. Do **not** pull third-party images such as `autumn27/artex`.
 
 ### Remote MCP Configuration
 
@@ -131,7 +133,7 @@ In the **System Settings** page (sidebar → `/system/settings`), the **Version 
 - **Failure handling**: If verification or smoke test fails, the staged file is discarded and the current version continues. If the new version fails to start three consecutive times, it rolls back to `artex.old` (the failed binary remains as `artex.failed` for debugging).
 - **Rollback**: The previous version is kept as `artex.old`; you can revert via the UI. Database schema does not revert.
 - **Note**: Updates interrupt running tasks – perform during idle periods.
-- **Docker**: Updating the container only replaces the binary, not the embedded tools; after `docker compose up -d` the container will revert to the original image versions. Use `docker compose pull artex && docker compose up -d artex` to update the image as well.
+- **Docker**: Updating the container only replaces the binary, not the embedded tools; after recreating the container it reverts to the image contents. Rebuild the local image with `./docker-build.sh` (or `.\docker-build.ps1`) then `docker compose up -d --force-recreate artex`.
 - **Proxy**: If GitHub requires a proxy, configure a **global proxy** on the same page; updates will go through it.
 
 ### Method 2: One‑Click Update Script
@@ -141,7 +143,7 @@ cd ARTEX
 ./update.sh
 ```
 The script optionally runs `git pull` then lets you choose **① Docker Update** or **② Local Build Update** (mirroring `install.sh`):
-- **① Docker**: Specify target image tag (Enter to use `.env`'s `ARTEX_TAG`, default `latest`) → `docker compose pull` → `docker compose up -d` (docker image swap triggers migration).
+- **① Docker**: Specify target image tag (Enter to use `.env`'s `ARTEX_TAG`, default `latest`) → rebuild local `artex` image via `docker-build.sh` → `docker compose up -d --force-recreate artex` (restart triggers migration).
 - **② Local**: Rebuild frontend static assets → re‑compile `./artex` (changes take effect after restart).
 
 ### Method 3: Manual Docker Compose Update
@@ -150,8 +152,8 @@ The script optionally runs `git pull` then lets you choose **① Docker Update**
 cd ARTEX
 git pull                       # update compose / scripts (optional)
 # Specify version: set ARTEX_TAG=v0.2.0 in .env, otherwise defaults to latest
-docker compose pull artex
-docker compose up -d artex     # swap image & restart → automatic schema migration
+./docker-build.sh              # Windows: .\docker-build.ps1
+docker compose up -d --force-recreate artex   # restart → automatic schema migration
 docker image prune -f          # optional cleanup of old images
 ```
 

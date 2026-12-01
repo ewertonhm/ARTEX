@@ -96,8 +96,7 @@ jobs:
             dist/SHA256SUMS
           generate_release_notes: true
 
-  # ④ 多架构镜像 → 推 Docker Hub（复用 binaries 编好的 Linux 二进制，
-  #    镜像里只装工具 + 放二进制；arm64 仅需模拟 apt 层，构建快很多）
+  # ④ 多架构镜像 local `artex`（reusa binaries Linux; não publica autumn27/artex）
   docker:
     needs: binaries
     runs-on: ubuntu-latest
@@ -111,16 +110,28 @@ jobs:
         with:
           name: bin-linux-arm64
           path: dist/arm64
+      - name: Fetch Node official tarballs (checksum verified)
+        run: |
+          set -euo pipefail
+          NODE_VERSION=22.22.0
+          mkdir -p vendor/node
+          # Hashes: https://nodejs.org/dist/v${NODE_VERSION}/SHASUMS256.txt
+          fetch() {
+            local arch="$1" sha="$2" name="node-v${NODE_VERSION}-linux-${arch}.tar.xz"
+            curl -fsSL -o "vendor/node/${name}" \
+              "https://nodejs.org/dist/v${NODE_VERSION}/${name}"
+            echo "${sha}  vendor/node/${name}" | sha256sum -c -
+          }
+          fetch x64   9aa8e9d2298ab68c600bd6fb86a6c13bce11a4eca1ba9b39d79fa021755d7c37
+          fetch arm64 1bf1eb9ee63ffc4e5d324c0b9b62cf4a289f44332dfef9607cea1a0d9596ba6f
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      # Imagem local/própria: artex (não publica mais em autumn27/artex).
+      # Multi-arch com push:false não carrega no daemon; só valida a build.
       - uses: docker/metadata-action@v5
         id: meta
         with:
-          images: autumn27/artex
+          images: artex
           tags: |
             type=ref,event=tag
             type=raw,value=latest
@@ -128,7 +139,7 @@ jobs:
         with:
           context: .
           platforms: linux/amd64,linux/arm64
-          push: true
+          push: false
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha

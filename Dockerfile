@@ -1,44 +1,50 @@
 # syntax=docker/dockerfile:1
 #
-# 运行镜像（不在镜像里编译）：只装常用工具，放入**预编译好的 Linux 单二进制**。
-# 二进制由 CI 的 binaries job 交叉编译（纯 Go、无 QEMU），按目标架构放在
-# 构建上下文的 dist/<TARGETARCH>/artex。这样多架构构建时 arm64 只需模拟 apt 层，
-# 不再模拟 Next/Go 编译，速度快得多。
+# Imagem local endurecida (não use autumn27/artex).
+# - Base pinada por digest (conteúdo fixo, não só a tag)
+# - Node a partir do tarball oficial + sha256sum (sem curl|bash / NodeSource)
+# - Playwright com versões travadas (sem @latest)
 #
-# 本地手动构建镜像时，先自行准备二进制：
-#   cd web && npm run build:static && cd ..
-#   cp -r web/out server/webui/dist
-#   CGO_ENABLED=0 GOARCH=amd64 go build -tags embedui -o dist/amd64/artex ./cmd/artex
-#   docker build -t artex:local .
-FROM python:3.12-slim-bookworm
+# Pré-requisito: ./docker-build.ps1 ou ./docker-build.sh
+#   (frontend → server/webui/dist → binário Linux → baixa Node → docker build)
+FROM python@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
 ARG TARGETARCH
-# 常用工具：ripgrep / curl / vim，加一批 recon 常备件（按需增删）。
-# Node 从 NodeSource 装 20.x：bookworm 自带的 apt nodejs 是 18，Playwright 要求 >=20。
+
+# Ferramentas de recon + xz para extrair o tarball do Node.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      ca-certificates ripgrep curl wget vim git jq unzip \
+      ca-certificates ripgrep curl wget vim git jq unzip xz-utils \
       dnsutils iputils-ping netcat-openbsd inetutils-telnet whois nmap \
-    && curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
-    && apt-get install -y --no-install-recommends nodejs \
     && rm -rf /var/lib/apt/lists/*
-# 预装 Playwright MCP 与 CLI（全局），运行时不再 npx 联网下载。
-# @playwright/mcp：browser MCP 直接 `npx @playwright/mcp`（已全局装好，无需 -y/@latest）。
-# @playwright/cli：提供 playwright-cli，装完顺带 --help 验证可执行。
-# 再装 playwright（提供浏览器管理），装完用 --with-deps 预置 chromium 及其系统依赖，
-# 这样容器内 MCP/CLI 首次启动即可用，不再联网下载浏览器。
-RUN npm install -g @playwright/mcp@latest @playwright/cli@latest playwright@latest \
+
+# Node.js oficial: o build script coloca o tarball em vendor/node/.
+# Hashes de https://nodejs.org/dist/v22.22.0/SHASUMS256.txt
+ARG NODE_VERSION=22.22.0
+COPY vendor/node/ /tmp/vendor-node/
+RUN set -eux; \
+    case "${TARGETARCH}" in \
+      amd64) NODE_ARCH=x64;   NODE_SHA256=9aa8e9d2298ab68c600bd6fb86a6c13bce11a4eca1ba9b39d79fa021755d7c37 ;; \
+      arm64) NODE_ARCH=arm64; NODE_SHA256=1bf1eb9ee63ffc4e5d324c0b9b62cf4a289f44332dfef9607cea1a0d9596ba6f ;; \
+      *) echo "TARGETARCH não suportado: ${TARGETARCH}"; exit 1 ;; \
+    esac; \
+    TAR="/tmp/vendor-node/node-v${NODE_VERSION}-linux-${NODE_ARCH}.tar.xz"; \
+    test -f "${TAR}"; \
+    echo "${NODE_SHA256}  ${TAR}" | sha256sum -c -; \
+    tar -xJf "${TAR}" -C /usr/local --strip-components=1; \
+    rm -rf /tmp/vendor-node; \
+    node -v; npm -v
+
+# Playwright pinado (sem @latest). Chromium ainda vem do CDN oficial na build.
+RUN npm install -g @playwright/mcp@0.0.86 @playwright/cli@0.1.25 playwright@1.65.1 \
     && playwright-cli --help \
     && playwright install --with-deps chromium \
     && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
-# 预编译好的对应架构二进制（dist/amd64/artex 或 dist/arm64/artex）
+# Binário Linux pré-compilado (dist/amd64/artex ou dist/arm64/artex)
 COPY dist/${TARGETARCH}/artex /app/artex
-# 守护启动脚本：进程退出后按退出码决定是否重新拉起，页面一键更新靠它完成换装。
-# 它同时负责把 SIGTERM 转发给 artex —— docker stop 只把信号发给 PID 1，
-# 不转发的话 artex 收不到、做不了优雅关闭，10 秒后被 SIGKILL 硬杀。
 COPY start.sh /app/start.sh
 RUN chmod +x /app/artex /app/start.sh
 COPY skills/ /app/skills/
-# data/（SQLite + jwt.key）持久化点
 VOLUME ["/app/data"]
 EXPOSE 8787 8788
 ENTRYPOINT ["/app/start.sh"]

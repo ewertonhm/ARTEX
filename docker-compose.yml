@@ -15,7 +15,11 @@ services:
     restart: unless-stopped
 
   artex:
-    image: autumn27/artex:${ARTEX_TAG:-latest}
+    # Imagem local (nunca puxa autumn27/artex). Gere antes com:
+    #   .\docker-build.ps1   ou   ./docker-build.sh
+    # (frontend → server/webui/dist → binário Linux → docker build)
+    # depois: docker compose up -d
+    image: artex:${ARTEX_TAG:-latest}
     depends_on:
       postgres:
         condition: service_healthy

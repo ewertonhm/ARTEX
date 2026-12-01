@@ -45,8 +45,14 @@ install_docker(){
   else
     info "沿用已存在的 .env"
   fi
-  info "拉取镜像并启动…"
-  docker compose pull || true
+  info "Construindo imagem local artex (frontend → server/webui/dist → binário → docker)…"
+  if [ -f ./docker-build.sh ]; then
+    chmod +x ./docker-build.sh
+    ./docker-build.sh
+  else
+    die "docker-build.sh não encontrado"
+  fi
+  info "Subindo containers…"
   docker compose up -d
   ok "启动完成 → http://localhost:8787"
   info "查看日志：docker compose logs -f artex"
