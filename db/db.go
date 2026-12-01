@@ -148,6 +148,9 @@ func Open(dsn string) (*DB, error) {
 		if err := d.seedBuiltins(); err != nil {
 			return fmt.Errorf("seed builtins: %w", err)
 		}
+		if err := d.migrateChatAgentNamesEN(); err != nil {
+			return fmt.Errorf("migrate chat agent names: %w", err)
+		}
 		return nil
 	})
 	if err != nil {
@@ -193,9 +196,25 @@ var builtinAgents = []builtinAgent{
 		{"WorkerName", "worker 自我标识(可选)", "worker-1", "runtime"},
 	}, false, nil},
 	// Auto:内置「平台操作」agent。不参与渗透编排循环,经对话页驱动,用工具操作平台。
-	{"auto", "Auto", "assistant", "平台操作助手：用工具管理任务(建/看/暂停/给提示)与资产，并可创建/修改 skill、自定义工具、MCP。", nil, false, nil},
-	// 渗透测试:内置「独立渗透」agent。经对话页驱动,一人从侦察到收尾走完整条渗透链,自己规划自己执行自己验证。默认开启交互式 shell。
-	{"pentest", "渗透测试", "assistant", "独立渗透 agent：一人从侦察→找攻击面→深入利用→验证→收尾走完整条链，自己规划、自己执行、自己对抗式验证。", nil, true, intp(0)},
+	{"auto", "Auto", "assistant", "Platform assistant: manage tasks (create/view/pause/hint) and assets with tools, and create/update skills, custom tools, and MCP servers.", nil, false, nil},
+	// Built-in solo pentest agent (chat-driven); interactive shell on by default.
+	{"pentest", "Pentest", "assistant", "Solo pentest agent: recon → attack surface → exploit → verify → wrap-up; plans, executes, and adversarially verifies on its own.", nil, true, intp(0)},
+}
+
+// migrateChatAgentNamesEN renames one-time-seeded chat agents that still use the
+// original Chinese display names (reporter / retester). Skips rows the user already renamed.
+func (d *DB) migrateChatAgentNamesEN() error {
+	updates := []struct{ key, oldName, name, desc string }{
+		{"reporter", "报告撰写", "Report Writer", "Detailed vulnerability report writer: triggered when a finding is recorded; gathers evidence and write-up, then saves Markdown back to the finding."},
+		{"retester", "漏洞复测", "Vulnerability Retest", "Started from a finding detail page; reads original evidence and saves an independent retest conclusion."},
+	}
+	for _, u := range updates {
+		if _, err := d.Exec(`UPDATE agents SET name=$1, description=$2 WHERE key=$3 AND name=$4`,
+			u.name, u.desc, u.key, u.oldName); err != nil {
+			return fmt.Errorf("agent %s: %w", u.key, err)
+		}
+	}
+	return nil
 }
 
 // seedBuiltins inserts the fixed built-in agents and their variable catalog (idempotent).
