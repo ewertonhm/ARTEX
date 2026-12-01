@@ -307,7 +307,8 @@ func IsQuotaExhaustedMessage(message string) bool {
 		"exceeded your current quota", "billing_hard_limit_reached",
 		"billing hard limit", "billing_not_active", "credit balance", "insufficient credit",
 		"insufficient balance", "balance is too low", "payment required", "status 402",
-		"余额不足", "额度不足", "额度已用尽", "欠费",
+		"Insufficient balance", "Insufficient quota", "Quota exhausted", "Payment overdue",
+		"账户Insufficient balance", "请充值", "Insufficient balance", "Payment overdue", "Insufficient quota", "Quota exhausted",
 	}
 	for _, marker := range markers {
 		if strings.Contains(message, marker) {
@@ -442,7 +443,7 @@ func logTestConnection(c Config, capt *llmrec.Capture) {
 func clipBody(s string) string {
 	s = strings.TrimSpace(s)
 	if s == "" {
-		return "(空)"
+		return "(empty)"
 	}
 	const max = 4096
 	if len(s) > max {
