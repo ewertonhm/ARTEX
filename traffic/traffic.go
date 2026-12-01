@@ -396,6 +396,15 @@ func (s *sink) Response(f *mproxy.Flow) {
 	s.t.record(f)
 }
 
+// AccessProxyServer handles a browser opening this port as a normal website
+// (relative URL, not an HTTP proxy request). go-mitmproxy's default reply is
+// Chinese; write an English hint instead so the recording proxy is not mistaken
+// for the web UI on :8787.
+func (s *sink) AccessProxyServer(_ *http.Request, res http.ResponseWriter) {
+	res.WriteHeader(http.StatusBadRequest)
+	_, _ = io.WriteString(res, "This is ARTEX's traffic recording proxy, not the web UI. Open http://localhost:8787 for the UI; configure HTTP clients to use this address as an HTTP/HTTPS proxy.")
+}
+
 // RequestError fires when a request through an established MITM tunnel fails. If
 // the failure looks proxy/protocol-caused (h2 quirks, HEAD-with-body, protocol
 // errors) — not a plain target-unreachable error — we flag the host for
